@@ -1,0 +1,5 @@
+{
+  "media": {"story": "walter white|persona", "second": "walter white"},
+  "order": ["second", "story"],
+  "framing": [["reason", "why"], ["also reason", "why"]]
+}

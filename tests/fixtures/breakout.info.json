@@ -1,0 +1,14 @@
+{
+  "id": "breakout",
+  "title": "Walter White",
+  "channel": "Test channel",
+  "view_count": 4000,
+  "duration": 500,
+  "comments": [
+    {"id": "reply", "parent": "root1", "like_count": 1000, "text": "What an evil monster!"},
+    {"id": "root2", "parent": "root", "like_count": 40, "text": "Well done.\r\nRewatch\tagain."},
+    {"id": "root1", "parent": "root", "like_count": 80, "text": "I felt this tragic story was about me."},
+    {"id": "root3", "parent": "root", "like_count": 2, "text": "Please make a video about Nietzsche."},
+    {"id": "root4", "parent": "root", "like_count": null, "text": "No theme here."}
+  ]
+}

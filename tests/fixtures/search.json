@@ -1,0 +1,9 @@
+{
+  "entries": [
+    {"id": "breakout", "duration": 480, "title": "Walter White"},
+    null,
+    {"id": "tiny", "duration": 240, "title": "Persona 5 analysis"},
+    {"id": "short", "duration": 239, "title": "Short clip"},
+    {"id": "unknown", "duration": null, "title": "Unknown duration"}
+  ]
+}

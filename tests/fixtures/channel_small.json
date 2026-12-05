@@ -1,0 +1,13 @@
+{
+  "uploader": "Small catalogue",
+  "entries": [
+    {"id": "small1", "title": "TV show essay 1", "duration": 350, "view_count": 200},
+    {"id": "small2", "title": "TV show essay 2", "duration": 350, "view_count": 240},
+    {"id": "small3", "title": "TV show essay 3", "duration": 350, "view_count": 250},
+    {"id": "small4", "title": "TV show essay 4", "duration": 350, "view_count": 300},
+    {"id": "small5", "title": "TV show essay 5", "duration": 350, "view_count": 350},
+    {"id": "small6", "title": "TV show essay 6", "duration": 350, "view_count": 420},
+    {"id": "small7", "title": "TV show essay 7", "duration": 350, "view_count": 500},
+    {"id": "smallshort", "title": "Short clip", "duration": 150, "view_count": 9900}
+  ]
+}

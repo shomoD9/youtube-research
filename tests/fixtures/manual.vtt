@@ -1,0 +1,16 @@
+WEBVTT
+
+NOTE
+This is a non-caption comment.
+
+intro
+00:00.000 --> 00:03.000
+<v Narrator>Two &amp; two.
+Opening <i>line</i>.
+
+00:03.000 --> 00:06.000
+Opening line.
+Next line.
+
+00:06.000 --> 00:08.000
+After the cutoff.
