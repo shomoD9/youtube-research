@@ -1,4 +1,4 @@
-"""Exercise ytr.py, its fetch builders, and the reports without network access.
+"""Exercise the installed ytr CLI, its fetch builders, and the reports offline.
 
 unittest discovery loads this module. Fetch tests replace yt-dlp subprocesses
 and urlopen, and report tests work on copies of the fixtures.
@@ -19,14 +19,11 @@ from unittest import mock
 from urllib.error import URLError
 from urllib.parse import parse_qs, urlsplit
 
+# Unittest discovery imports the installed package just like the console script does.
+from ytr import classify, cli, fetch, vtt
+
 TOOL = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-sys.path.insert(0, str(TOOL))
-
-import classify
-import fetch
-import vtt
-import ytr
 
 EXPECTED_OPENING = (
     "Hello everyone and welcome to episode 38 of Analyzing Evil, where we'll be looking at "
@@ -44,11 +41,11 @@ class ProjectTests(unittest.TestCase):
         self.project = Path(temporary.name) / "project"
 
     def cli(self, *args, globals_=()):
-        """Run the real parser and collect output without starting another Python."""
+        """Call the installed console entry point and collect its output in process."""
         stdout = io.StringIO()
         stderr = io.StringIO()
         with redirect_stdout(stdout), redirect_stderr(stderr):
-            code = ytr.main(["--project", str(self.project), *globals_, *args])
+            code = cli.main(["--project", str(self.project), *globals_, *args])
         return code, stdout.getvalue(), stderr.getvalue()
 
     def copy_fixture(self, name, destination):
@@ -113,18 +110,21 @@ class ClassifierTests(ProjectTests):
 
 
 class FetchTests(ProjectTests):
-    """Verify exact external calls and how fetches update the project."""
+    """Patch subprocess, clock, and network calls through the installed fetch module."""
 
     def test_search_merges_ranks_without_duplicates(self):
         """Keep skipped ranks and record additional query hits for each video."""
         raw = (FIXTURES / "search.json").read_text(encoding="utf-8")
-        with mock.patch("fetch.subprocess.run", return_value=mock.Mock(stdout=raw)) as run:
+        # An explicit executable bypasses both discovery checks.
+        with mock.patch.object(cli.shutil, "which") as which, \
+                mock.patch("ytr.fetch.subprocess.run", return_value=mock.Mock(stdout=raw)) as run:
             for name in ("first", "first", "second"):
                 code, _, stderr = self.cli("search", name, "Walter White", "--n", "5",
                                            globals_=("--ytdlp", "/fake/yt-dlp"))
                 self.assertEqual(code, 0, stderr)
             self.assertEqual(run.call_args.args[0], ["/fake/yt-dlp", "--flat-playlist", "-J",
                                                     "ytsearch5:Walter White"])
+        which.assert_not_called()
 
         index = json.loads((self.project / "flat_all.json").read_text(encoding="utf-8"))
         self.assertEqual(len(index["vids"]), 4)
@@ -174,7 +174,7 @@ class FetchTests(ProjectTests):
                 stdout.write((json.dumps({"id": video_id}) + "\n").encode())
             return mock.Mock(returncode=0, **{"poll.return_value": 0})
 
-        with mock.patch("fetch.subprocess.Popen", side_effect=popen) as run:
+        with mock.patch("ytr.fetch.subprocess.Popen", side_effect=popen) as run:
             code, stdout, stderr = self.cli("meta", "--workers", "2", globals_=("--ytdlp", "test-yt-dlp"))
             self.assertEqual(code, 0, stderr)
             self.assertIn("Metadata 3/3", stdout)
@@ -200,9 +200,9 @@ class FetchTests(ProjectTests):
             stdout.write(b'{"id":"saved"}\n{"id":"missing"')
             return mock.Mock(returncode=1, **{"poll.side_effect": [None, 1, 1]})
 
-        with mock.patch("fetch.subprocess.Popen", side_effect=popen), \
-                mock.patch("fetch.time.monotonic", side_effect=[0.0, 30.0, 30.0]), \
-                mock.patch("fetch.time.sleep"):
+        with mock.patch("ytr.fetch.subprocess.Popen", side_effect=popen), \
+                mock.patch("ytr.fetch.time.monotonic", side_effect=[0.0, 30.0, 30.0]), \
+                mock.patch("ytr.fetch.time.sleep"):
             code, stdout, stderr = self.cli("meta", "--workers", "1")
         # A partial fetch is a warning (deleted videos fail every run), so the exit code is 0.
         self.assertEqual(code, 0)
@@ -214,7 +214,9 @@ class FetchTests(ProjectTests):
         """Use the Videos tab for every supported target form."""
         raw = (FIXTURES / "channel_small.json").read_text(encoding="utf-8")
         targets = ("@Essayist", "UCexample", "https://www.youtube.com/@Another/shorts?feature=share")
-        with mock.patch("fetch.subprocess.run", return_value=mock.Mock(stdout=raw)) as run:
+        # Make argv assertions independent of where yt-dlp is installed on the test host.
+        with mock.patch.object(cli.shutil, "which", return_value="/on-path/yt-dlp"), \
+                mock.patch("ytr.fetch.subprocess.run", return_value=mock.Mock(stdout=raw)) as run:
             code, _, stderr = self.cli("channels", *targets, "--limit", "10")
         self.assertEqual(code, 0)
         self.assertEqual(stderr.count("7 videos of at least 4 minutes"), 3)
@@ -229,7 +231,9 @@ class FetchTests(ProjectTests):
 
     def test_comments_and_subtitle_arguments(self):
         """Use the requested extractor settings, and try subtitle languages one at a time."""
-        with mock.patch("fetch.subprocess.run", return_value=mock.Mock(returncode=0)) as run:
+        # Keep the bare executable name in these argv checks.
+        with mock.patch.object(cli.shutil, "which", return_value="/on-path/yt-dlp"), \
+                mock.patch("ytr.fetch.subprocess.run", return_value=mock.Mock(returncode=0)) as run:
             self.assertEqual(self.cli("comments", "breakout", "--max", "33")[0], 0)
             # No .vtt appears in this mock, so every language is tried and the command fails.
             code, _, stderr = self.cli("subs", "breakout")
@@ -257,7 +261,7 @@ class FetchTests(ProjectTests):
             (subs / "breakout.en-orig.vtt").write_text("WEBVTT\n", encoding="utf-8")
             return mock.Mock(returncode=0)
 
-        with mock.patch("fetch.subprocess.run", side_effect=fake_run) as run:
+        with mock.patch("ytr.fetch.subprocess.run", side_effect=fake_run) as run:
             self.assertEqual(self.cli("subs", "breakout")[0], 0)
         self.assertEqual(run.call_count, 1)
 
@@ -280,8 +284,8 @@ class FetchTests(ProjectTests):
             encoding = "latin-1" if query.endswith(" é") or len(queries) == 2 else "utf-8"
             return io.BytesIO(json.dumps([query, [f"{query} essai"]], ensure_ascii=False).encode(encoding))
 
-        with mock.patch("fetch.urllib.request.urlopen", side_effect=urlopen), \
-                mock.patch("fetch.time.sleep") as sleep:
+        with mock.patch("ytr.fetch.urllib.request.urlopen", side_effect=urlopen), \
+                mock.patch("ytr.fetch.time.sleep") as sleep:
             code, _, stderr = self.cli("autocomplete", "café", "--expand", "--hl", "fr", "--gl", "ca")
             self.assertEqual(code, 0, stderr)
             self.assertEqual(sleep.call_args_list, [mock.call(0.2)] * 26)
@@ -300,7 +304,8 @@ class FetchTests(ProjectTests):
     def test_autocomplete_retains_completed_queries_after_failure(self):
         """Keep the base response when a later letter request fails."""
         responses = [io.BytesIO(b'["idea", ["idea essay"]]'), URLError("connection lost")]
-        with mock.patch("fetch.urllib.request.urlopen", side_effect=responses), mock.patch("fetch.time.sleep"):
+        with mock.patch("ytr.fetch.urllib.request.urlopen", side_effect=responses), \
+                mock.patch("ytr.fetch.time.sleep"):
             code, _, stderr = self.cli("autocomplete", "idea", "--expand")
         self.assertEqual(code, 1)
         self.assertIn("connection lost", stderr)
@@ -435,31 +440,63 @@ class CaptionTests(unittest.TestCase):
 
 
 class CLITests(ProjectTests):
-    """Check subprocess help, required arguments, and project status."""
+    """Check the installed Python entry point and how the CLI launches yt-dlp."""
+
+    def test_ytdlp_uses_path_first(self):
+        """Keep the default command name when it resolves on PATH."""
+        with mock.patch.object(cli.shutil, "which", return_value="/on-path/yt-dlp") as which, \
+                mock.patch("ytr.fetch.subprocess.run", return_value=mock.Mock(stdout='{"entries": []}')) as run:
+            code, _, stderr = self.cli("search", "sample", "video essays")
+        self.assertEqual(code, 0, stderr)
+        which.assert_called_once_with("yt-dlp")
+        self.assertEqual(run.call_args.args[0], ["yt-dlp", "--flat-playlist", "-J", "ytsearch40:video essays"])
+
+    def test_ytdlp_uses_executable_next_to_python(self):
+        """Use the interpreter's sibling executable when PATH has no yt-dlp."""
+        executable = "yt-dlp.exe" if sys.platform == "win32" else "yt-dlp"
+        sibling = str(Path(sys.executable).with_name(executable))
+        with mock.patch.object(cli.shutil, "which", side_effect=[None, sibling]) as which, \
+                mock.patch("ytr.fetch.subprocess.run", return_value=mock.Mock(stdout='{"entries": []}')) as run:
+            code, _, stderr = self.cli("search", "sample", "video essays")
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(which.call_args_list, [mock.call("yt-dlp"), mock.call(sibling)])
+        self.assertEqual(run.call_args.args[0], [sibling, "--flat-playlist", "-J", "ytsearch40:video essays"])
+
+    def test_ytdlp_uses_python_module_without_an_executable(self):
+        """Pass the module prefix as separate arguments and show it in errors."""
+        error = subprocess.CalledProcessError(2, cmd=[sys.executable, "-m", "yt_dlp"])
+        with mock.patch.object(cli.shutil, "which", return_value=None), \
+                mock.patch("ytr.fetch.subprocess.run", side_effect=error) as run:
+            code, _, stderr = self.cli("search", "sample", "video essays")
+        self.assertEqual(code, 1)
+        self.assertEqual(run.call_args.args[0], [
+            sys.executable, "-m", "yt_dlp", "--flat-playlist", "-J", "ytsearch40:video essays",
+        ])
+        self.assertIn(" -m yt_dlp exited with status 2", stderr)
 
     def test_all_help_commands_exit_without_project(self):
-        """Run the top-level, fetch, and nested analyze help from the entry point."""
+        """Run the top-level, fetch, and nested analyze help via python -m ytr."""
         commands = [(), ("analyze",)]
         commands.extend((name,) for name in ("search", "meta", "channels", "comments", "subs",
                                              "autocomplete", "status"))
         commands.extend(("analyze", name) for name in ("search", "channels", "comments", "openings"))
         for command in commands:
             with self.subTest(command=command):
-                result = subprocess.run([sys.executable, str(TOOL / "ytr.py"), *command, "--help"],
+                result = subprocess.run([sys.executable, "-m", "ytr", *command, "--help"],
                                         capture_output=True, encoding="utf-8")
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("usage:", result.stdout)
 
     def test_cli_requires_project_for_actions(self):
-        """Reject an action without a project directory."""
-        result = subprocess.run([sys.executable, str(TOOL / "ytr.py"), "status"],
+        """Reject a module invocation without a project directory."""
+        result = subprocess.run([sys.executable, "-m", "ytr", "status"],
                                 capture_output=True, encoding="utf-8")
         self.assertEqual(result.returncode, 2)
         self.assertIn("--project", result.stderr)
 
     def test_status_creates_empty_project_and_counts_inputs(self):
-        """Exercise status from the CLI with an empty project, then fill it with fixtures."""
-        command = [sys.executable, str(TOOL / "ytr.py"), "--project", str(self.project), "status"]
+        """Run status via the module with an empty project, then add fixtures."""
+        command = [sys.executable, "-m", "ytr", "--project", str(self.project), "status"]
         result = subprocess.run(command, capture_output=True, encoding="utf-8")
         labels = ("Searches", "Unique videos", "Meta rows", "Channels", "Comment files",
                   "Subtitle files", "Autocomplete seeds")

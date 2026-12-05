@@ -1,0 +1,33 @@
+# Package metadata and setuptools configuration used by pip and python -m build.
+[build-system]
+# Setuptools 77 supports SPDX license metadata and license files.
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ytr-youtube-research"
+description = "Collect and analyze public YouTube research data from the command line."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["yt-dlp"]
+dynamic = ["version"]
+
+[project.urls]
+Repository = "https://github.com/shomoD9/youtube-research"
+
+[project.scripts]
+ytr = "ytr.cli:main"
+
+[tool.setuptools]
+# The installed package needs only its Python modules.
+include-package-data = false
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.dynamic]
+# Keep distribution and release versions in sync with the package.
+version = {attr = "ytr.__version__"}

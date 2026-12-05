@@ -1,0 +1,2 @@
+# Ship fixtures with the tests that setuptools includes in the source distribution.
+recursive-include tests/fixtures *.json *.jsonl *.vtt

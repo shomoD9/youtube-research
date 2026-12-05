@@ -1,7 +1,7 @@
 """Classify titles for the search and channel reports in analysis.py.
 
-ytr.py loads an optional taxonomy file before dispatching either analysis.
-The defaults reproduce Storytell's character-essay research categories.
+cli.py loads an optional taxonomy file before dispatching either analysis.
+The defaults are tuned for character-analysis and video-essay titles.
 """
 
 import json

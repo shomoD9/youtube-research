@@ -1,4 +1,4 @@
-"""Fetch public YouTube research inputs for ytr.py.
+"""Fetch public YouTube research inputs for cli.py.
 
 This module builds yt-dlp command lines, runs the external process, and saves
 the inputs that analysis.py reads. Autocomplete uses urllib directly.
@@ -16,7 +16,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import quote, quote_plus, unquote, urlencode, urlsplit, urlunsplit
 
-from project import meta_files, meta_rows, parse_object, read_object, write_object, write_text
+# Write cached inputs in the same project layout that analysis.py reads.
+from .project import meta_files, meta_rows, parse_object, read_object, write_object, write_text
 
 METADATA_TEMPLATE = (
     "%(.{id,title,upload_date,view_count,like_count,comment_count,duration,"
@@ -26,9 +27,14 @@ PROGRESS_INTERVAL = 30
 YOUTUBE = "https://www.youtube.com"
 
 
+def ytdlp_prefix(ytdlp):
+    """Keep an executable path as one argument and pass module prefixes through."""
+    return [ytdlp] if isinstance(ytdlp, str) else ytdlp
+
+
 def search_args(ytdlp, query, count, recent=False):
-    """Build a relevance search or a results URL sorted by upload date."""
-    args = [ytdlp, "--flat-playlist", "-J"]
+    """Append relevance search or upload-date options to the yt-dlp launcher."""
+    args = [*ytdlp_prefix(ytdlp), "--flat-playlist", "-J"]
     if recent:
         # YouTube's recent filter is already double-encoded.
         url = f"{YOUTUBE}/results?search_query={quote_plus(query)}&sp=CAI%253D"
@@ -37,23 +43,23 @@ def search_args(ytdlp, query, count, recent=False):
 
 
 def meta_args(ytdlp, batch_file):
-    """Build the metadata projection for one file of watch URLs."""
+    """Append the metadata projection and batch file to the yt-dlp launcher."""
     return [
-        ytdlp, "--skip-download", "--ignore-errors", "--no-warnings",
+        *ytdlp_prefix(ytdlp), "--skip-download", "--ignore-errors", "--no-warnings",
         "--print", METADATA_TEMPLATE, "-a", str(batch_file),
     ]
 
 
 def channel_args(ytdlp, url, limit):
-    """Build the flat catalogue request for a channel's Videos tab."""
-    return [ytdlp, "--flat-playlist", "-J", "--playlist-end", str(limit), url]
+    """Append the flat catalogue request for a channel's Videos tab to the launcher."""
+    return [*ytdlp_prefix(ytdlp), "--flat-playlist", "-J", "--playlist-end", str(limit), url]
 
 
 def comment_args(ytdlp, output, video_id, maximum):
-    """Build a request for the most-liked top-level comments on one video."""
+    """Append options for the most-liked top-level comments to the launcher."""
     extractor_args = f"youtube:comment_sort=top;max_comments={maximum},{maximum},0,0"
     return [
-        ytdlp, "--skip-download", "--no-warnings", "--write-comments", "--extractor-args",
+        *ytdlp_prefix(ytdlp), "--skip-download", "--no-warnings", "--write-comments", "--extractor-args",
         extractor_args, "-o", str(output), watch_url(video_id),
     ]
 
@@ -64,9 +70,9 @@ SUB_LANGS = ("en-orig", "en", "en.*")
 
 
 def sub_args(ytdlp, output, video_id, langs="en-orig"):
-    """Build a request for one English subtitle track (manual or automatic) as VTT."""
+    """Append options for one manual or automatic English WebVTT track to the launcher."""
     return [
-        ytdlp, "--skip-download", "--no-warnings", "--write-auto-subs", "--write-subs",
+        *ytdlp_prefix(ytdlp), "--skip-download", "--no-warnings", "--write-auto-subs", "--write-subs",
         "--sub-langs", langs, "--sub-format", "vtt",
         "-o", str(output), watch_url(video_id),
     ]

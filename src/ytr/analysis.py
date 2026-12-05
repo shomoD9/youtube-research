@@ -1,6 +1,6 @@
 """Turn saved YouTube research inputs into TSV and Markdown reports.
 
-ytr.py dispatches the four analyses here. Search and channel reports use
+cli.py dispatches the four analyses here. Search and channel reports use
 classify.py, and the openings report reads selected tracks through vtt.py.
 """
 
@@ -13,9 +13,10 @@ from collections import defaultdict
 from statistics import median
 from urllib.parse import quote
 
-from classify import DEFAULT
-from project import meta_files, meta_rows, read_object, write_text
-from vtt import opening_text
+# Read the same project files and defaults used by the installed CLI.
+from .classify import DEFAULT
+from .project import meta_files, meta_rows, read_object, write_text
+from .vtt import opening_text
 
 SEARCH_FIELDS = (
     "id", "title", "channel", "subs", "views", "likes", "comments", "minutes",

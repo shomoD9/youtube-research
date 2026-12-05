@@ -1,4 +1,4 @@
-"""Read and write the project files used by ytr.py, fetch.py, and analysis.py.
+"""Read and write the project files used by cli.py, fetch.py, and analysis.py.
 
 JSON snapshots use atomic replacement. Metadata workers write JSONL, so
 readers can recover complete rows from a batch that stopped partway through.

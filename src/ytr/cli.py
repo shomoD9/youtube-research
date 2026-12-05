@@ -1,24 +1,38 @@
-#!/usr/bin/env python3
-"""Run Storytell's YouTube research toolkit from the command line.
+"""Run the ytr YouTube research toolkit from the command line.
 
-The commands documented in README.md call fetch.py for collection and
-analysis.py for offline reports. All results go under the selected project.
+The installed console script and __main__.py call main(). It dispatches to
+fetch.py for collection and analysis.py for reports in the selected project.
 """
 
 import argparse
 import math
+import os
+import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-# Put this folder on the import path ourselves, so the sibling modules load even under
-# `python3 -I` (isolated mode, used when the project holds downloaded data).
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+# Import the helpers from the same installed package as the entry point.
+from . import analysis, fetch
+from .classify import load_taxonomy
+from .project import meta_files, meta_rows, read_object
 
-import analysis
-import fetch
-from classify import load_taxonomy
-from project import meta_files, meta_rows, read_object
+
+def resolve_ytdlp(override):
+    """Choose the executable name, a sibling executable, or a Python command prefix."""
+    # Any explicit value, including the bare name, takes priority over discovery.
+    if override is not None:
+        return override
+    if shutil.which("yt-dlp"):
+        return "yt-dlp"
+    # Keep the interpreter's venv path even when it is a symlink to a base Python.
+    executable = "yt-dlp.exe" if os.name == "nt" else "yt-dlp"
+    sibling = shutil.which(str(Path(sys.executable).with_name(executable)))
+    if sibling:
+        return sibling
+    # The package dependency can also run without its console script.
+    return [sys.executable, "-m", "yt_dlp"]
 
 
 def positive_int(value):
@@ -49,7 +63,8 @@ def build_parser():
     """Declare the global options, fetch commands, and nested analyses."""
     parser = argparse.ArgumentParser(description="Collect and analyze public YouTube research data.")
     parser.add_argument("--project", required=True, type=Path, help="project directory")
-    parser.add_argument("--ytdlp", default="yt-dlp", metavar="PATH", help="yt-dlp executable (default: yt-dlp)")
+    # An omitted option enables discovery, starting with the yt-dlp command.
+    parser.add_argument("--ytdlp", metavar="PATH", help="yt-dlp executable (default: yt-dlp)")
     parser.add_argument("--taxonomy", type=Path, help="replacement JSON taxonomy for title classification")
     commands = parser.add_subparsers(dest="command", required=True)
 
@@ -155,9 +170,14 @@ def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        # Only these collection commands launch yt-dlp.
+        if args.command in ("search", "meta", "channels", "comments", "subs"):
+            args.ytdlp = resolve_ytdlp(args.ytdlp)
         return run(args)
     except subprocess.CalledProcessError as error:
-        print(f"ytr: {args.ytdlp} exited with status {error.returncode}", file=sys.stderr)
+        # Show the launcher without dumping the full request into the error.
+        command = shlex.join(fetch.ytdlp_prefix(args.ytdlp))
+        print(f"ytr: {command} exited with status {error.returncode}", file=sys.stderr)
         return 1
     except (OSError, ValueError) as error:
         print(f"ytr: {error}", file=sys.stderr)
@@ -165,7 +185,3 @@ def main(argv=None):
     except KeyboardInterrupt:
         print("ytr: interrupted", file=sys.stderr)
         return 130
-
-
-if __name__ == "__main__":
-    sys.exit(main())
